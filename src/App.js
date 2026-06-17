@@ -560,8 +560,7 @@ Example: Build a web application for HR management with employee onboarding, lea
             color: 'white',
             fontSize: '14px'
           }}>
-            💡 Like EstimateAI? Buy lifetime access for ₹2,736 <a href="https://arunbms.gumroad.com/l/estimateai" target="_blank"  rel="noreferrer" style={{color: '#1d4ed8', fontWeight: 'bold'}}>Buy lifetime access for $29</a> and support the development.
-          </div>
+💡 Like EstimateAI? <a href="https://arunbms.gumroad.com/l/estimateai" target="_blank" rel="noreferrer" style={{color:'white', fontWeight:'bold'}}>Get lifetime access for ₹2,736 →</a>          </div>
 
         </div>
       </div>
