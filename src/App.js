@@ -292,6 +292,38 @@ function App() {
 
           {/* Text Input */}
           {inputMode === 'text' && (
+            <>
+            <div style={{
+              display: 'flex',
+              gap: '8px',
+              flexWrap: 'wrap',
+              marginBottom: '12px'
+            }}>
+              {[
+                { label: '🌐 Web App', text: 'Build a web application with user authentication, dashboard, data management, reporting, and REST API integration. Should support 1000 concurrent users.' },
+                { label: '📱 Mobile App', text: 'Build a mobile app for iOS and Android with user login, push notifications, offline support, payment integration, and real-time updates.' },
+                { label: '🏢 Enterprise System', text: 'Build an enterprise system with role-based access, workflow management, audit logs, reporting dashboard, and integration with existing ERP system for 5000 users.' },
+                { label: '🛒 E-commerce', text: 'Build an e-commerce platform with product catalog, shopping cart, payment gateway, order management, inventory tracking, and seller dashboard.' },
+                { label: '📊 Data Analytics', text: 'Build a data analytics platform with data ingestion, ETL pipeline, interactive dashboards, report generation, and real-time monitoring.' }
+              ].map((template, i) => (
+                <button
+                  key={i}
+                  onClick={() => setRequirements(template.text)}
+                  style={{
+                    padding: '8px 16px',
+                    background: '#eff6ff',
+                    color: '#2563eb',
+                    border: '1px solid #bfdbfe',
+                    borderRadius: '20px',
+                    cursor: 'pointer',
+                    fontSize: '13px',
+                    fontWeight: '600'
+                  }}
+                >
+                  {template.label}
+                </button>
+              ))}
+            </div>
             <textarea
               value={requirements}
               onChange={e => setRequirements(e.target.value)}
