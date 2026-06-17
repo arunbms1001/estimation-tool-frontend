@@ -477,7 +477,7 @@ Example: Build a web application for HR management with employee onboarding, lea
             {loading ? '⏳ Generating Estimation...' : '⚡ Generate Estimation'}
           </button>
         </div>
-      </div>
+      </>
     );
   }
 
