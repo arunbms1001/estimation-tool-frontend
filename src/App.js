@@ -20,7 +20,7 @@ function App() {
     setLoading(true);
     setError('');
     try {
-      const response = await fetch('https://estimation-tool-backend-production.up.railway.app', {
+      const response = await fetch('https://estimation-tool-backend-production.up.railway.app/estimate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
