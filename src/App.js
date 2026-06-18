@@ -9,12 +9,38 @@ const TEMPLATES = [
   { label: '📊 Analytics', text: 'Build a data analytics platform with data ingestion, ETL pipeline, interactive dashboards, report generation, and real-time monitoring.' }
 ];
 
+function parseEstimation(text) {
+  const sections = {};
+  const lines = text.split('\n');
+  let currentSection = '';
+  let currentContent = [];
+
+  lines.forEach(line => {
+    if (line.startsWith('## ')) {
+      if (currentSection) {
+        sections[currentSection] = currentContent.join('\n');
+      }
+      currentSection = line.replace('## ', '').trim();
+      currentContent = [];
+    } else {
+      currentContent.push(line);
+    }
+  });
+  if (currentSection) {
+    sections[currentSection] = currentContent.join('\n');
+  }
+  return sections;
+}
+
 function App() {
   const [page, setPage] = useState('home');
   const [requirements, setRequirements] = useState('');
+  const [projectName, setProjectName] = useState('');
   const [hourlyRate, setHourlyRate] = useState(50);
   const [currency, setCurrency] = useState('USD');
   const [estimation, setEstimation] = useState('');
+  const [sections, setSections] = useState({});
+  const [editMode, setEditMode] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [uploadedFile, setUploadedFile] = useState(null);
@@ -30,8 +56,11 @@ function App() {
         body: JSON.stringify({ requirements, hourly_rate: parseFloat(hourlyRate), currency })
       });
       const data = await response.json();
-      if (data.status === 'success') { setEstimation(data.estimation); setPage('results'); }
-      else { setError('Something went wrong. Please try again.'); }
+      if (data.status === 'success') {
+        setEstimation(data.estimation);
+        setSections(parseEstimation(data.estimation));
+        setPage('results');
+      } else { setError('Something went wrong. Please try again.'); }
     } catch (err) { setError('Cannot connect to server. Make sure backend is running.'); }
     setLoading(false);
   };
@@ -47,30 +76,43 @@ function App() {
         { method: 'POST', body: formData }
       );
       const data = await response.json();
-      if (data.status === 'success') { setEstimation(data.estimation); setPage('results'); }
-      else { setError('Something went wrong. Please try again.'); }
+      if (data.status === 'success') {
+        setEstimation(data.estimation);
+        setSections(parseEstimation(data.estimation));
+        setPage('results');
+      } else { setError('Something went wrong. Please try again.'); }
     } catch (err) { setError('Cannot connect to server. Make sure backend is running.'); }
     setLoading(false);
   };
 
+  const handleSectionChange = (sectionName, value) => {
+    setSections(prev => ({ ...prev, [sectionName]: value }));
+  };
+
+  const buildUpdatedEstimation = () => {
+    return Object.entries(sections).map(([key, value]) => `## ${key}\n${value}`).join('\n\n');
+  };
+
   const handleDownloadTxt = () => {
-    const blob = new Blob([estimation], { type: 'text/plain' });
+    const content = editMode ? buildUpdatedEstimation() : estimation;
+    const blob = new Blob([content], { type: 'text/plain' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = 'estimation.txt'; a.click();
+    a.href = url; a.download = `${projectName || 'estimation'}.txt`; a.click();
   };
 
   const handleDownloadPdf = async () => {
+    const content = editMode ? buildUpdatedEstimation() : estimation;
     try {
       const response = await fetch('https://estimation-tool-backend-production.up.railway.app/export/pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ estimation, project_name: 'Project Estimation' })
+        body: JSON.stringify({ estimation: content, project_name: projectName || 'Project Estimation' })
       });
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = 'estimation.pdf'; a.click();
+      a.href = url; a.download = `${projectName || 'estimation'}.pdf`; a.click();
     } catch (err) { alert('PDF export failed.'); }
   };
 
@@ -100,7 +142,7 @@ function App() {
             Start Estimating Free →
           </button>
           <div style={{ marginTop: '64px', display: 'flex', gap: '40px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            {[{ icon: '🎯', text: 'Accurate WBS' }, { icon: '⏱️', text: 'Effort in Hours' }, { icon: '👥', text: 'Team Sizing' }, { icon: '⚠️', text: 'Risk Analysis' }, { icon: '💰', text: 'Cost Range' }, { icon: '📄', text: 'PDF Export' }].map((item, i) => (
+            {[{ icon: '🎯', text: 'Accurate WBS' }, { icon: '⏱️', text: 'Effort in Hours' }, { icon: '👥', text: 'Team Sizing' }, { icon: '⚠️', text: 'Risk Analysis' }, { icon: '💰', text: 'Cost Range' }, { icon: '✏️', text: 'Editable Results' }].map((item, i) => (
               <div key={i} style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '32px' }}>{item.icon}</div>
                 <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>{item.text}</div>
@@ -119,6 +161,18 @@ function App() {
           <button onClick={() => setPage('home')} style={{ background: 'none', border: 'none', color: '#6b7280', cursor: 'pointer', fontSize: '16px', marginBottom: '24px', padding: '0' }}>← Back</button>
           <h1 style={{ fontSize: '32px', fontWeight: 'bold', color: '#111827', marginBottom: '8px' }}>Describe Your Project</h1>
           <p style={{ color: '#6b7280', marginBottom: '32px' }}>Paste requirements or upload a document — we handle the rest.</p>
+
+          {/* Project Name */}
+          <div style={{ marginBottom: '24px' }}>
+            <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>Project Name (optional)</label>
+            <input
+              type="text"
+              value={projectName}
+              onChange={e => setProjectName(e.target.value)}
+              placeholder="e.g. HR Management System"
+              style={{ width: '100%', padding: '10px 16px', border: '2px solid #e5e7eb', borderRadius: '8px', fontSize: '15px', boxSizing: 'border-box', outline: 'none' }}
+            />
+          </div>
 
           <div style={{ display: 'flex', marginBottom: '24px', background: '#e5e7eb', borderRadius: '8px', padding: '4px', width: 'fit-content' }}>
             {['text', 'file'].map(mode => (
@@ -186,28 +240,59 @@ function App() {
     return (
       <div style={{ minHeight: '100vh', background: '#f8fafc', fontFamily: 'Inter, system-ui, sans-serif', padding: '40px 20px' }}>
         <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
+
+          {/* Header */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
             <div>
               <h1 style={{ fontSize: '32px', fontWeight: 'bold', color: '#111827', marginBottom: '4px' }}>✅ Estimation Complete</h1>
-              <p style={{ color: '#6b7280' }}>Your project estimation is ready</p>
+              {projectName && <p style={{ color: '#6b7280', fontSize: '16px' }}>Project: {projectName}</p>}
             </div>
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-              <button onClick={() => { setPage('input'); setEstimation(''); setError(''); }} style={{ padding: '10px 24px', background: 'white', color: '#374151', border: '2px solid #e5e7eb', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>🔄 New Estimate</button>
+              <button onClick={() => { setPage('input'); setEstimation(''); setError(''); setEditMode(false); }} style={{ padding: '10px 24px', background: 'white', color: '#374151', border: '2px solid #e5e7eb', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>🔄 New</button>
+              <button onClick={() => setEditMode(!editMode)} style={{ padding: '10px 24px', background: editMode ? '#7c3aed' : '#6b7280', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>
+                {editMode ? '👁️ View' : '✏️ Edit'}
+              </button>
               <button onClick={handleDownloadTxt} style={{ padding: '10px 24px', background: '#059669', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>⬇️ TXT</button>
               <button onClick={handleDownloadPdf} style={{ padding: '10px 24px', background: '#dc2626', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>📄 PDF</button>
             </div>
           </div>
 
+          {editMode && (
+            <div style={{ marginBottom: '16px', padding: '12px 16px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', color: '#1d4ed8', fontSize: '14px' }}>
+              ✏️ Edit mode — click any section below to modify the content. Changes are reflected in your PDF download.
+            </div>
+          )}
+
+          {/* Content */}
           <div style={{ background: 'white', borderRadius: '16px', padding: '40px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
-            {formatEstimation(estimation)}
+            {editMode ? (
+              <div>
+                {Object.entries(sections).map(([sectionName, content]) => (
+                  <div key={sectionName} style={{ marginBottom: '24px' }}>
+                    <h2 style={{ color: '#2563eb', fontSize: '18px', fontWeight: 'bold', marginBottom: '8px', borderBottom: '2px solid #e5e7eb', paddingBottom: '4px' }}>
+                      {sectionName}
+                    </h2>
+                    <textarea
+                      value={content}
+                      onChange={e => handleSectionChange(sectionName, e.target.value)}
+                      style={{ width: '100%', minHeight: '120px', padding: '12px', fontSize: '14px', border: '1px solid #d1d5db', borderRadius: '8px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.6', boxSizing: 'border-box', outline: 'none', background: '#fafafa' }}
+                    />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              formatEstimation(estimation)
+            )}
           </div>
 
+          {/* Buy Banner */}
           <div style={{ marginTop: '24px', padding: '16px 24px', background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', borderRadius: '12px', textAlign: 'center', color: 'white', fontSize: '14px' }}>
             💡 Like EstimateAI?{' '}
             <a href="https://arunbms.gumroad.com/l/estimateai" target="_blank" rel="noreferrer" style={{ color: 'white', fontWeight: 'bold' }}>
               Get lifetime access for ₹2,736 →
             </a>
           </div>
+
         </div>
       </div>
     );
