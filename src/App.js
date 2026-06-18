@@ -14,21 +14,16 @@ function parseEstimation(text) {
   const lines = text.split('\n');
   let currentSection = '';
   let currentContent = [];
-
   lines.forEach(line => {
     if (line.startsWith('## ')) {
-      if (currentSection) {
-        sections[currentSection] = currentContent.join('\n');
-      }
+      if (currentSection) sections[currentSection] = currentContent.join('\n');
       currentSection = line.replace('## ', '').trim();
       currentContent = [];
     } else {
       currentContent.push(line);
     }
   });
-  if (currentSection) {
-    sections[currentSection] = currentContent.join('\n');
-  }
+  if (currentSection) sections[currentSection] = currentContent.join('\n');
   return sections;
 }
 
@@ -46,11 +41,13 @@ function App() {
   const [uploadedFile, setUploadedFile] = useState(null);
   const [inputMode, setInputMode] = useState('text');
 
+  const API = 'https://estimation-tool-backend-production.up.railway.app';
+
   const handleEstimate = async () => {
     if (!requirements.trim()) { setError('Please enter your project requirements'); return; }
     setLoading(true); setError('');
     try {
-      const response = await fetch('https://estimation-tool-backend-production.up.railway.app/estimate', {
+      const response = await fetch(`${API}/estimate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ requirements, hourly_rate: parseFloat(hourlyRate), currency })
@@ -72,7 +69,7 @@ function App() {
       const formData = new FormData();
       formData.append('file', uploadedFile);
       const response = await fetch(
-        `https://estimation-tool-backend-production.up.railway.app/estimate/upload?hourly_rate=${hourlyRate}&currency=${currency}`,
+        `${API}/estimate/upload?hourly_rate=${hourlyRate}&currency=${currency}`,
         { method: 'POST', body: formData }
       );
       const data = await response.json();
@@ -104,7 +101,7 @@ function App() {
   const handleDownloadPdf = async () => {
     const content = editMode ? buildUpdatedEstimation() : estimation;
     try {
-      const response = await fetch('https://estimation-tool-backend-production.up.railway.app/export/pdf', {
+      const response = await fetch(`${API}/export/pdf`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ estimation: content, project_name: projectName || 'Project Estimation' })
@@ -114,6 +111,21 @@ function App() {
       const a = document.createElement('a');
       a.href = url; a.download = `${projectName || 'estimation'}.pdf`; a.click();
     } catch (err) { alert('PDF export failed.'); }
+  };
+
+  const handleDownloadExcel = async () => {
+    const content = editMode ? buildUpdatedEstimation() : estimation;
+    try {
+      const response = await fetch(`${API}/export/excel`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ estimation: content, project_name: projectName || 'Project Estimation' })
+      });
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${projectName || 'estimation'}.xlsx`; a.click();
+    } catch (err) { alert('Excel export failed.'); }
   };
 
   const formatEstimation = (text) => {
@@ -137,12 +149,23 @@ function App() {
           <div style={{ fontSize: '64px', marginBottom: '16px' }}>⚡</div>
           <h1 style={{ fontSize: '48px', fontWeight: 'bold', marginBottom: '16px' }}>EstimateAI</h1>
           <p style={{ fontSize: '20px', marginBottom: '8px', opacity: 0.9 }}>AI-Powered Project Estimation Engine</p>
-          <p style={{ fontSize: '16px', opacity: 0.7, maxWidth: '500px', margin: '0 auto 48px' }}>Paste your requirements or upload a document. Get a full professional estimation in seconds.</p>
+          <p style={{ fontSize: '16px', opacity: 0.7, maxWidth: '500px', margin: '0 auto 48px' }}>
+            Paste your requirements or upload a document. Get a full professional estimation in seconds.
+          </p>
           <button onClick={() => setPage('input')} style={{ background: 'white', color: '#2563eb', border: 'none', padding: '16px 48px', fontSize: '18px', fontWeight: 'bold', borderRadius: '50px', cursor: 'pointer', boxShadow: '0 4px 20px rgba(0,0,0,0.3)' }}>
             Start Estimating Free →
           </button>
           <div style={{ marginTop: '64px', display: 'flex', gap: '40px', justifyContent: 'center', flexWrap: 'wrap' }}>
-            {[{ icon: '🎯', text: 'Accurate WBS' }, { icon: '⏱️', text: 'Effort in Hours' }, { icon: '👥', text: 'Team Sizing' }, { icon: '⚠️', text: 'Risk Analysis' }, { icon: '💰', text: 'Cost Range' }, { icon: '✏️', text: 'Editable Results' }].map((item, i) => (
+            {[
+              { icon: '🎯', text: 'Accurate WBS' },
+              { icon: '⏱️', text: 'Effort in Hours' },
+              { icon: '👥', text: 'Team Sizing' },
+              { icon: '⚠️', text: 'Risk Analysis' },
+              { icon: '💰', text: 'Cost Range' },
+              { icon: '✏️', text: 'Editable Results' },
+              { icon: '📄', text: 'PDF Export' },
+              { icon: '📊', text: 'Excel Export' }
+            ].map((item, i) => (
               <div key={i} style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '32px' }}>{item.icon}</div>
                 <div style={{ fontSize: '14px', opacity: 0.8, marginTop: '4px' }}>{item.text}</div>
@@ -162,16 +185,9 @@ function App() {
           <h1 style={{ fontSize: '32px', fontWeight: 'bold', color: '#111827', marginBottom: '8px' }}>Describe Your Project</h1>
           <p style={{ color: '#6b7280', marginBottom: '32px' }}>Paste requirements or upload a document — we handle the rest.</p>
 
-          {/* Project Name */}
           <div style={{ marginBottom: '24px' }}>
             <label style={{ display: 'block', fontSize: '14px', fontWeight: '600', color: '#374151', marginBottom: '8px' }}>Project Name (optional)</label>
-            <input
-              type="text"
-              value={projectName}
-              onChange={e => setProjectName(e.target.value)}
-              placeholder="e.g. HR Management System"
-              style={{ width: '100%', padding: '10px 16px', border: '2px solid #e5e7eb', borderRadius: '8px', fontSize: '15px', boxSizing: 'border-box', outline: 'none' }}
-            />
+            <input type="text" value={projectName} onChange={e => setProjectName(e.target.value)} placeholder="e.g. HR Management System" style={{ width: '100%', padding: '10px 16px', border: '2px solid #e5e7eb', borderRadius: '8px', fontSize: '15px', boxSizing: 'border-box', outline: 'none' }} />
           </div>
 
           <div style={{ display: 'flex', marginBottom: '24px', background: '#e5e7eb', borderRadius: '8px', padding: '4px', width: 'fit-content' }}>
@@ -191,12 +207,7 @@ function App() {
                   </button>
                 ))}
               </div>
-              <textarea
-                value={requirements}
-                onChange={e => setRequirements(e.target.value)}
-                placeholder="Describe your project requirements here or click a template above..."
-                style={{ width: '100%', height: '280px', padding: '16px', fontSize: '15px', border: '2px solid #e5e7eb', borderRadius: '12px', resize: 'vertical', outline: 'none', fontFamily: 'inherit', lineHeight: '1.6', boxSizing: 'border-box' }}
-              />
+              <textarea value={requirements} onChange={e => setRequirements(e.target.value)} placeholder="Describe your project requirements here or click a template above..." style={{ width: '100%', height: '280px', padding: '16px', fontSize: '15px', border: '2px solid #e5e7eb', borderRadius: '12px', resize: 'vertical', outline: 'none', fontFamily: 'inherit', lineHeight: '1.6', boxSizing: 'border-box' }} />
             </div>
           )}
 
@@ -240,8 +251,6 @@ function App() {
     return (
       <div style={{ minHeight: '100vh', background: '#f8fafc', fontFamily: 'Inter, system-ui, sans-serif', padding: '40px 20px' }}>
         <div style={{ maxWidth: '900px', margin: '0 auto' }}>
-
-          {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
             <div>
               <h1 style={{ fontSize: '32px', fontWeight: 'bold', color: '#111827', marginBottom: '4px' }}>✅ Estimation Complete</h1>
@@ -252,31 +261,25 @@ function App() {
               <button onClick={() => setEditMode(!editMode)} style={{ padding: '10px 24px', background: editMode ? '#7c3aed' : '#6b7280', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>
                 {editMode ? '👁️ View' : '✏️ Edit'}
               </button>
-              <button onClick={handleDownloadTxt} style={{ padding: '10px 24px', background: '#059669', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>⬇️ TXT</button>
+              <button onClick={handleDownloadTxt} style={{ padding: '10px 24px', background: '#374151', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>⬇️ TXT</button>
+              <button onClick={handleDownloadExcel} style={{ padding: '10px 24px', background: '#059669', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>📊 Excel</button>
               <button onClick={handleDownloadPdf} style={{ padding: '10px 24px', background: '#dc2626', color: 'white', border: 'none', borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px' }}>📄 PDF</button>
             </div>
           </div>
 
           {editMode && (
             <div style={{ marginBottom: '16px', padding: '12px 16px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: '8px', color: '#1d4ed8', fontSize: '14px' }}>
-              ✏️ Edit mode — click any section below to modify the content. Changes are reflected in your PDF download.
+              ✏️ Edit mode — click any section below to modify. Changes reflected in PDF and Excel download.
             </div>
           )}
 
-          {/* Content */}
           <div style={{ background: 'white', borderRadius: '16px', padding: '40px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
             {editMode ? (
               <div>
                 {Object.entries(sections).map(([sectionName, content]) => (
                   <div key={sectionName} style={{ marginBottom: '24px' }}>
-                    <h2 style={{ color: '#2563eb', fontSize: '18px', fontWeight: 'bold', marginBottom: '8px', borderBottom: '2px solid #e5e7eb', paddingBottom: '4px' }}>
-                      {sectionName}
-                    </h2>
-                    <textarea
-                      value={content}
-                      onChange={e => handleSectionChange(sectionName, e.target.value)}
-                      style={{ width: '100%', minHeight: '120px', padding: '12px', fontSize: '14px', border: '1px solid #d1d5db', borderRadius: '8px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.6', boxSizing: 'border-box', outline: 'none', background: '#fafafa' }}
-                    />
+                    <h2 style={{ color: '#2563eb', fontSize: '18px', fontWeight: 'bold', marginBottom: '8px', borderBottom: '2px solid #e5e7eb', paddingBottom: '4px' }}>{sectionName}</h2>
+                    <textarea value={content} onChange={e => handleSectionChange(sectionName, e.target.value)} style={{ width: '100%', minHeight: '120px', padding: '12px', fontSize: '14px', border: '1px solid #d1d5db', borderRadius: '8px', resize: 'vertical', fontFamily: 'inherit', lineHeight: '1.6', boxSizing: 'border-box', outline: 'none', background: '#fafafa' }} />
                   </div>
                 ))}
               </div>
@@ -285,14 +288,12 @@ function App() {
             )}
           </div>
 
-          {/* Buy Banner */}
           <div style={{ marginTop: '24px', padding: '16px 24px', background: 'linear-gradient(135deg, #1e3a8a, #2563eb)', borderRadius: '12px', textAlign: 'center', color: 'white', fontSize: '14px' }}>
             💡 Like EstimateAI?{' '}
             <a href="https://arunbms.gumroad.com/l/estimateai" target="_blank" rel="noreferrer" style={{ color: 'white', fontWeight: 'bold' }}>
               Get lifetime access for ₹2,736 →
             </a>
           </div>
-
         </div>
       </div>
     );
